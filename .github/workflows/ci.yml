@@ -1,0 +1,117 @@
+name: Build and publish the package
+
+on:
+  push:
+    branches:
+      - '**'
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 🛎️
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 🌎
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: Install the dependencies 🧱
+        run: npm ci
+
+      - name: Build the package 🔨
+        run: npm run build
+
+      - name: Upload the package ⬆️
+        if: github.event_name == 'release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+
+  build-documentation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 🛎️
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 🌎
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: Install the dependencies 🧱
+        run: npm ci
+
+      - name: Build the documentation 🔨
+        run: npm run docs
+
+      - name: Upload the documentation ⬆️
+        if: github.event_name == 'release'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+
+  publish-documentation:
+    if: github.event_name == 'release'
+    needs: [build-package, build-documentation]
+    runs-on: ubuntu-latest
+
+    # Grant GITHUB_TOKEN the permissions required to make a Pages deployment
+    permissions:
+      pages: write # to deploy to Pages
+      id-token: write # to verify the deployment originates from an appropriate source
+
+    # Deploy to the github-pages environment
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Setup GitHub Pages 🛠
+        uses: actions/configure-pages@v6
+
+      - name: Deploy to GitHub Pages 🚀
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+  publish-package:
+    if: github.event_name == 'release'
+    needs: [build-package, build-documentation]
+    runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write # Required for OIDC
+      contents: read
+
+    steps:
+      - name: Checkout 🛎️
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download the package ⬇️
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
+      - name: Configure NPMJS 🔧
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Deploy to NPMJS 🚀
+        run: npm publish
