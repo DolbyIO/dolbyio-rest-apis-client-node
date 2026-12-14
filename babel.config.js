@@ -3,7 +3,7 @@ const { version } = require('./package.json');
 module.exports = function (api) {
     api.cache(true);
 
-    const presets = ['@babel/preset-env', '@babel/preset-typescript'];
+    const presets = [['@babel/preset-env', { modules: 'commonjs' }], '@babel/preset-typescript'];
 
     const plugins = [
         [
